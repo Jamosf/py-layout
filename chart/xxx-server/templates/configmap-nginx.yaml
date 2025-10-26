@@ -1,0 +1,51 @@
+{{- if .Values.nginx.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "xxx-server.fullname" . }}-nginx-config
+data:
+  default.conf: |
+    upstream django {
+        server 127.0.0.1:8000;
+    }
+
+    server {
+        listen 80;
+        server_name localhost;
+
+        location / {
+            proxy_pass http://django;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+
+        location {{ .Values.django.staticUrl }} {
+            alias {{ .Values.django.staticRoot }}/;
+
+            # 启用目录列表显示
+            autoindex on;
+
+            # 隐藏服务器版本信息
+            server_tokens off;
+
+            # 设置缓存控制头
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+
+        location {{ .Values.django.mediaUrl }} {
+            alias {{ .Values.django.mediaRoot }}/;
+
+            # 基本的安全设置
+            location ~* \.(php|pl|py|jsp|asp|sh|cgi)$ {
+                return 404;
+            }
+
+            # 设置缓存控制头
+            expires 1d;
+            add_header Cache-Control "public";
+        }
+    }
+{{- end }}
